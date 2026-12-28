@@ -1,6 +1,6 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js';
 import type { EventRepository } from '../../db/eventRepository.ts';
-import { commitLine, discordTime, labelFor } from '../embeds.ts';
+import { commitLine, discordTime, labelFor, plainText } from '../embeds.ts';
 import { replyPaginated } from '../paginate.ts';
 
 export const data = new SlashCommandBuilder()
@@ -13,7 +13,7 @@ export async function execute(interaction: ChatInputCommandInteraction, repo: Ev
   const { commits, prs } = repo.search(text);
   const prLines = prs.map((pr) => {
     const label = labelFor({ type: 'pull_request', action: pr.state === 'open' ? 'opened' : pr.state });
-    return `${discordTime(pr.createdAt)} ${label}: [#${pr.number} ${pr.title}](${pr.url}) — ${pr.author}`;
+    return `${discordTime(pr.createdAt)} ${label}: [#${pr.number} ${plainText(pr.title)}](${pr.url}) — ${plainText(pr.author)}`;
   });
   const commitLines = commits.map((c) => `${discordTime(c.committedAt)} ${commitLine(c)}`);
   await replyPaginated(interaction, `🔎 "${text}": ${prs.length} PRs, ${commits.length} commits`, [...prLines, ...commitLines]);

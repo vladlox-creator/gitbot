@@ -46,6 +46,8 @@ export const labelFor = (e: Kind) => LABELS[`${e.type}:${e.action}`] ?? LABELS[e
 
 const truncate = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 const firstLine = (text: string) => text.split('\n')[0];
+/** Text from GitHub, shortened and shown exactly as typed: *stars* and [brackets] would otherwise break the link around it. */
+export const plainText = (text: string, max = 100) => escapeMarkdown(truncate(firstLine(text), max)).replace(/[[\]]/g, '\\$&');
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /** Discord timestamp markup: renders in each viewer's own timezone. */
 export const discordTime = (isoDate: string, style: 'd' | 'f' | 'R' = 'd') => `<t:${Math.floor(Date.parse(isoDate) / 1000)}:${style}>`;
@@ -91,10 +93,10 @@ export function filesButton(event: GitEvent): ActionRowBuilder<ButtonBuilder>[] 
 export function summaryLine(event: GitEvent): string {
   const latest = event.commits.at(-1);
   const headline =
-    latest ? truncate(firstLine(latest.message), 100)
+    latest ? plainText(latest.message)
     : event.type === 'create' || event.type === 'delete' ? `\`${(event.raw as { ref?: string } | null)?.ref ?? event.title}\``
-    : truncate(event.title, 100);
-  const parts = [`${labelFor(event)} by **${event.author}**${latest ? ` to \`${event.branch}\`` : ''}: [${headline}](${event.url})`];
+    : plainText(event.title);
+  const parts = [`${labelFor(event)} by **${plainText(event.author)}**${latest ? ` to \`${event.branch}\`` : ''}: [${headline}](${event.url})`];
   if (event.commits.length > 1) parts[0] += ` (+${plural(event.commits.length - 1, 'more commit')})`;
 
   const pr = event.pullRequest;
@@ -188,12 +190,12 @@ export function eventEmbed(event: GitEvent): EmbedBuilder {
 export function commitLine(c: CommitRecord): string {
   const files = c.filesChanged ? ` · ${plural(c.filesChanged, 'file')}` : '';
   const projects = c.projects.length ? ` · ${c.projects.join(', ')}` : '';
-  return `[\`${c.sha.slice(0, 7)}\`](${c.url}) ${truncate(firstLine(c.message), 80)} — ${c.author}${files}${projects}`;
+  return `[\`${c.sha.slice(0, 7)}\`](${c.url}) ${plainText(c.message, 80)} — ${plainText(c.author)}${files}${projects}`;
 }
 
 /** One line in /history and /changes. */
 export function eventLine(e: StoredEvent): string {
-  return `${discordTime(e.createdAt)} ${labelFor(e)}: [${truncate(e.title, 90)}](${e.url}) — ${e.author}`;
+  return `${discordTime(e.createdAt)} ${labelFor(e)}: [${plainText(e.title, 90)}](${e.url}) — ${plainText(e.author)}`;
 }
 
 /** Summary card used by /stats and the digest. */

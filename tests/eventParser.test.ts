@@ -127,3 +127,12 @@ test('issues, release, create and unknown events', () => {
 
   assert.equal(parseEvent('star', 'd', {}), null);
 });
+
+test('titles are shown as typed, so they cannot break the link or the formatting', () => {
+  const issue = fx.issue('opened');
+  issue.issue.title = '[bug] *all* rows_with_names](https://evil.example)';
+  assert.match(
+    summaryLine(parseEvent('issues', 'i', issue)!),
+    /\[#7 \\\[bug\\\] \\\*all\\\* rows\\_with\\_names\\\]\(https:\/\/evil\.example\)\]\(https:\/\/github\.com/,
+  );
+});

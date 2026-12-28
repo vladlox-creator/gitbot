@@ -36,7 +36,11 @@ interface DiscordOptions {
 
 /** Logs in, registers slash commands and answers them. Resolves once the bot is online. */
 export async function startDiscord({ token, guildId, adminChannelId }: DiscordOptions, repo: EventRepository, log: Logger): Promise<Client<true>> {
-  const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+  const client = new Client({
+    intents: [GatewayIntentBits.Guilds],
+    // Commit messages and titles are other people's text: "@everyone" in one must not ping the server
+    allowedMentions: { parse: [] },
+  });
   const access = new AccessRepository(repo.db);
 
   client.on(Events.InteractionCreate, async (interaction) => {
