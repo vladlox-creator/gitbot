@@ -75,6 +75,23 @@ test('a PR closed, reopened and closed again while offline ends up right every t
   }
 });
 
+test('a PR merged while the files are loading is not reported as reopened', async () => {
+  const repo = new EventRepository(openDatabase(':memory:'));
+  const state = { commits: [commit('a1', '2026-10-01T10:00:00Z')], prs: [pr(1, 'open')] };
+  const github = fakeGitHub(state);
+  await syncHistory(repo, github, quietLog);
+
+  state.commits.push(commit('b2', '2026-10-02T10:00:00Z'));
+  const slow = { ...github, commitFiles: async () => {
+    state.prs = [pr(1, 'closed', '2026-10-02T11:00:00Z')];
+    await syncHistory(repo, fakeGitHub({ commits: [], prs: state.prs }), quietLog); // the webhook's news, stored first
+    return { added: [], modified: [], removed: [] };
+  } } as unknown as GitHubClient;
+  const { added } = await syncHistory(repo, slow, quietLog);
+  assert.deepEqual(added.map((e) => e.type), ['push']);
+  assert.equal(repo.pullRequestState(1), 'merged');
+});
+
 test('a commit dated in the future does not hide the ones made after it', async () => {
   const repo = new EventRepository(openDatabase(':memory:'));
   const github = fakeGitHub({ commits: [commit('a1', '2099-01-01T00:00:00Z')], prs: [] });

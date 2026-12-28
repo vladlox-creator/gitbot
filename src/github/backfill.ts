@@ -60,9 +60,11 @@ async function findMissing(repo: EventRepository, github: GitHubClient): Promise
   // A commit made on a computer whose clock runs ahead has a date in the future; counting from it would skip real ones
   const since = !firstRun && latest ? new Date(Math.min(Date.parse(latest), Date.now()) - CATCH_UP_OVERLAP_MS).toISOString() : undefined;
 
-  const [branch, commits, prs] = await Promise.all([github.defaultBranch(), github.listCommits(since), github.listPullRequests()]);
+  const [branch, commits] = await Promise.all([github.defaultBranch(), github.listCommits(since)]);
   const newCommits = commits.filter((c) => !repo.hasCommit(c.sha));
   const commitFiles = await mapLimited(newCommits, (c) => github.commitFiles(c.sha));
+  // Last, because loading files takes a while: a PR merged meanwhile would look reopened next to an old list
+  const prs = await github.listPullRequests();
 
   const events: GitEvent[] = [];
   newCommits.forEach((c, i) => {
