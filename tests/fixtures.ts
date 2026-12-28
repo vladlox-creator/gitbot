@@ -47,3 +47,19 @@ export const release = {
 };
 
 export const createBranch = { ref: 'feature-bot', ref_type: 'branch', repository, sender };
+
+export const review = (state: string, action = 'submitted') => ({
+  action,
+  review: { state, body: 'Looks good', html_url: 'https://github.com/x/pull/42#pullrequestreview-1', submitted_at: '2026-10-27T07:00:00Z' },
+  pull_request: { number: 42, title: 'Garage site', base: { ref: 'main' } },
+  repository,
+  sender: { login: 'reviewer' },
+});
+
+export const workflowRun = (conclusion: string | null, action = 'completed') => ({
+  action,
+  workflow_run: { name: 'Tests', head_branch: 'feature-garage', conclusion, display_title: 'Add the garage page',
+    html_url: 'https://github.com/x/actions/runs/1', updated_at: '2026-10-27T07:30:00Z' },
+  repository,
+  sender: { login: 'starter' },
+});

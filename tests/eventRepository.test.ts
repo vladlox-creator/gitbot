@@ -92,3 +92,14 @@ test('stats and digest', () => {
   assert.equal(weekly?.data.title, 'Weekly digest: last 7 days');
   assert.equal(buildDigest(repo, 'daily', Date.parse('2026-12-01T09:00:00Z')), null, 'quiet periods are skipped');
 });
+
+test('reviews appear in the PR timeline and can be opened from their button', () => {
+  const repo = new EventRepository(openDatabase(':memory:'));
+  repo.save(parseEvent('pull_request', 'o', fx.pullRequest('opened'))!);
+  repo.save(parseEvent('pull_request_review', 'r', fx.review('approved'))!);
+  repo.save(parseEvent('pull_request', 'm', fx.pullRequest('closed', true))!);
+  const { pr, timeline } = repo.pullRequest(42)!;
+  assert.deepEqual(timeline.map((e) => e.action).sort(), ['approved', 'merged', 'opened']);
+  assert.equal(pr.additions, 120);
+  assert.equal(repo.fullEvent('r')?.body, 'Looks good');
+});

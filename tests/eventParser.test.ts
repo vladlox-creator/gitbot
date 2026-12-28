@@ -136,3 +136,29 @@ test('titles are shown as typed, so they cannot break the link or the formatting
     /\[#7 \\\[bug\\\] \\\*all\\\* rows\\_with\\_names\\\]\(https:\/\/evil\.example\)\]\(https:\/\/github\.com/,
   );
 });
+
+test('reviews: approvals and change requests are followed, plain comments are not', () => {
+  const approved = parseEvent('pull_request_review', 'r', fx.review('approved'))!;
+  assert.equal(summaryLine(approved), '👍 PR approved by **reviewer**: [#42 Garage site](https://github.com/x/pull/42#pullrequestreview-1)');
+  assert.equal(approved.pullRequest, null, 'a review must not replace what is stored about the PR');
+  assert.equal(parseEvent('pull_request_review', 'r', fx.review('changes_requested'))!.action, 'changes_requested');
+  assert.equal(parseEvent('pull_request_review', 'r', fx.review('commented')), null);
+  assert.equal(parseEvent('pull_request_review', 'r', fx.review('approved', 'dismissed')), null);
+});
+
+test('failed checks are followed; passing, cancelled and unfinished ones are not', () => {
+  const failed = parseEvent('workflow_run', 'w', fx.workflowRun('failure'))!;
+  assert.equal(summaryLine(failed), '❌ Check failed, started by **starter**: [Tests on feature-garage](https://github.com/x/actions/runs/1)');
+  assert.ok(parseEvent('workflow_run', 'w', fx.workflowRun('timed_out')));
+  assert.equal(parseEvent('workflow_run', 'w', fx.workflowRun('success')), null);
+  assert.equal(parseEvent('workflow_run', 'w', fx.workflowRun('cancelled')), null);
+  assert.equal(parseEvent('workflow_run', 'w', fx.workflowRun(null, 'requested')), null);
+});
+
+test('drafts say so, and say when they are ready', () => {
+  const draft = fx.pullRequest('opened');
+  Object.assign(draft.pull_request, { draft: true });
+  assert.equal(parseEvent('pull_request', 'd', draft)!.title, '#42 Garage site (draft)');
+  const ready = { ...draft, action: 'ready_for_review' };
+  assert.match(summaryLine(parseEvent('pull_request', 'd', ready)!), /^🟢 PR ready for review by \*\*\w+\*\*: \[#42 Garage site\]/);
+});

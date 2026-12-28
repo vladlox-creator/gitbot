@@ -1,6 +1,6 @@
 import { projectsOf } from '../projects.ts';
 
-export const EVENT_TYPES =['push', 'pull_request', 'issues', 'release', 'create', 'delete'] as const;
+export const EVENT_TYPES = ['push', 'pull_request', 'pull_request_review', 'workflow_run', 'issues', 'release', 'create', 'delete'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
 export interface CommitRecord {
@@ -97,6 +97,9 @@ export function collectFiles(commits: Payload[]): FileChanges {
   return files;
 }
 
+/** How a GitHub Actions run can end badly. "cancelled" is left out: someone did that on purpose. */
+const FAILED_RUNS = ['failure', 'timed_out', 'startup_failure'];
+
 /** Returns null for events and actions the bot does not track. */
 export function parseEvent(name: string, deliveryId: string, payload: Payload): GitEvent | null {
   const base = {
@@ -135,19 +138,52 @@ export function parseEvent(name: string, deliveryId: string, payload: Payload): 
     case 'pull_request': {
       const pr = payload.pull_request;
       const action = payload.action === 'closed' && pr.merged ? 'merged' : payload.action;
-      if (!['opened', 'closed', 'reopened', 'merged'].includes(action)) return null;
+      if (!['opened', 'closed', 'reopened', 'merged', 'ready_for_review'].includes(action)) return null;
       const at = { opened: pr.created_at, merged: pr.merged_at, closed: pr.closed_at }[action as string] ?? pr.updated_at;
       return {
         ...base,
         type: 'pull_request',
         action,
         branch: pr.base?.ref ?? null,
-        title: `#${pr.number} ${pr.title}`,
+        title: `#${pr.number} ${pr.title}${action === 'opened' && pr.draft ? ' (draft)' : ''}`,
         url: pr.html_url,
         number: pr.number,
         createdAt: iso(at),
         pullRequest: pullRequestRecord(pr),
         body: pr.body || null,
+      };
+    }
+
+    case 'pull_request_review': {
+      // Plain comments are left out, or a busy review would flood the feed
+      const { review, pull_request: pr } = payload;
+      if (payload.action !== 'submitted' || !['approved', 'changes_requested'].includes(review.state)) return null;
+      return {
+        ...base,
+        type: 'pull_request_review',
+        action: review.state,
+        branch: pr.base?.ref ?? null,
+        title: `#${pr.number} ${pr.title}`,
+        url: review.html_url,
+        number: pr.number,
+        createdAt: iso(review.submitted_at),
+        body: review.body || null,
+      };
+    }
+
+    case 'workflow_run': {
+      const run = payload.workflow_run;
+      if (payload.action !== 'completed' || !FAILED_RUNS.includes(run.conclusion)) return null;
+      return {
+        ...base,
+        type: 'workflow_run',
+        action: 'failed',
+        branch: run.head_branch ?? null,
+        title: `${run.name} on ${run.head_branch}`,
+        url: run.html_url,
+        number: null,
+        createdAt: iso(run.updated_at),
+        body: run.display_title || null,
       };
     }
 

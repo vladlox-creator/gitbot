@@ -7,6 +7,8 @@ import { replyPaginated } from '../paginate.ts';
 const TYPE_NAMES: Record<EventType, string> = {
   push: 'Pushes and commits',
   pull_request: 'Pull requests',
+  pull_request_review: 'Reviews',
+  workflow_run: 'Failed checks',
   issues: 'Issues',
   release: 'Releases',
   create: 'Branches and tags created',

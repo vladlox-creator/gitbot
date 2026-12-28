@@ -28,7 +28,8 @@ GitHub ──webhook──▶ check signature ──▶ SQLite history ──▶
 
 ## What it does
 
-- **Live feed:** pushes, PRs (opened / merged / closed / reopened), issues, releases, branch and tag create/delete.
+- **Live feed:** pushes, PRs (opened / ready for review / merged / closed / reopened), reviews (approved / changes
+  requested), failed checks from GitHub Actions, issues, releases, branch and tag create/delete.
   Each message names the **projects** that changed (Mobile app, Web app, …) and lists their files.
 - **History:** every event is stored in `data/history.db`. On first run it imports the repo's past commits and PRs.
   Redelivered webhooks are stored only once.
@@ -72,7 +73,8 @@ Or with Docker: `docker compose up -d --build` (history is kept in `./data`).
    - Payload URL: `https://<your-host>/webhook`
    - Content type: `application/json`
    - Secret: the same string
-   - Events: *Let me select* → Pushes, Pull requests, Issues, Releases, Branch or tag creation, Branch or tag deletion
+   - Events: *Let me select* → Pushes, Pull requests, Pull request reviews, Workflow runs, Issues,
+     Releases, Branch or tag creation, Branch or tag deletion
 
 The server needs a public HTTPS address: a small VPS, Railway, Fly.io or Render. For local testing run
 `cloudflared tunnel --url http://localhost:3000` (no account needed) and use the `trycloudflare.com` URL it prints.
@@ -89,12 +91,12 @@ Type `/help` in Discord for this list. Only you see the reply.
 |---|---|---|---|
 | `/projects` | none | `/projects` | Every project: when it last changed, by whom, commits in the last 30 days and in total |
 | `/project` | `name` (required, pick from the list), `limit` 1–200 (default 30) | `/project name:Mobile app` | Recent commits to one project |
-| `/history` | `limit` 1–200 (default 20), `type` pushes, PRs, issues, releases, branches created/deleted | `/history limit:20 type:Pull requests` | Most recent events, newest first |
+| `/history` | `limit` 1–200 (default 20), `type` pushes, PRs, reviews, failed checks, issues, releases, branches created/deleted | `/history limit:20 type:Pull requests` | Most recent events, newest first |
 | `/changes` | `since` like `24h`, `7d`, `2w` (default 7d) | `/changes since:24h` | Every event in that window |
 | `/commits` | `author` GitHub username (any case), `branch`, `limit` 1–200 (default 50) | `/commits author:octocat branch:main` | Commits with links, files changed and projects |
 | `/search` | `text` (required, 2+ letters) | `/search text:booking` | Commit messages and PR titles containing the text |
 | `/prs` | none | `/prs` | Pull requests still open, newest first, with how long each has waited |
-| `/pr` | `number` (required) | `/pr number:40` | State, author, +/- lines and the opened → merged/closed timeline |
+| `/pr` | `number` (required) | `/pr number:40` | State, author, +/- lines and the timeline: opened, reviewed, merged or closed |
 | `/contributor` | `user` (required), `period` (default 30d) | `/contributor user:octocat period:7d` | One person's commits, PRs and the projects they worked on |
 | `/stats` | `period` like `7d`, `30d`, `4w` (default 30d) | `/stats period:30d` | Commits, PRs, issues, releases, top 5 contributors and most changed projects |
 | `/digest` | `period` weekly or daily (default weekly) | `/digest` | Preview the scheduled summary now, privately |

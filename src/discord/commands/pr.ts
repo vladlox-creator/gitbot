@@ -23,7 +23,8 @@ export async function execute(interaction: ChatInputCommandInteraction, repo: Ev
       { name: 'Changes', value: pr.additions === null ? 'unknown' : `+${pr.additions} / -${pr.deletions}`, inline: true },
       {
         name: 'Timeline',
-        value: timeline.map((e) => `${discordTime(e.createdAt, 'f')} ${labelFor(e)} by ${e.author}`).join('\n').slice(0, 1024) || 'No events',
+        // The newest events: more than about 12 would not fit in Discord's 1024 characters
+        value: timeline.slice(-12).map((e) => `${discordTime(e.createdAt, 'f')} ${labelFor(e)} by ${e.author}`).join('\n').slice(0, 1024) || 'No events',
       },
     );
   await interaction.reply({ embeds: [embed] });

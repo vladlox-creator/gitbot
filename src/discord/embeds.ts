@@ -9,8 +9,12 @@ const COLORS: Record<string, number> = {
   push: 0x2f81f7,
   'pull_request:opened': 0x3fb950,
   'pull_request:reopened': 0x3fb950,
+  'pull_request:ready_for_review': 0x3fb950,
   'pull_request:merged': 0xa371f7,
   'pull_request:closed': 0xf85149,
+  'pull_request_review:approved': 0x3fb950,
+  'pull_request_review:changes_requested': 0xd29922,
+  workflow_run: 0xf85149,
   'issues:opened': 0x3fb950,
   'issues:reopened': 0x3fb950,
   'issues:closed': 0x8b949e,
@@ -24,8 +28,12 @@ const LABELS: Record<string, string> = {
   'push:backfill': '📦 Commit',
   'pull_request:opened': '🟢 PR opened',
   'pull_request:reopened': '🟢 PR reopened',
+  'pull_request:ready_for_review': '🟢 PR ready for review',
   'pull_request:merged': '🟣 PR merged',
   'pull_request:closed': '🔴 PR closed',
+  'pull_request_review:approved': '👍 PR approved',
+  'pull_request_review:changes_requested': '✏️ Changes requested',
+  workflow_run: '❌ Check failed',
   'issues:opened': '🐛 Issue opened',
   'issues:reopened': '🐛 Issue reopened',
   'issues:closed': '✅ Issue closed',
@@ -43,6 +51,9 @@ const FILE_MARKS: [keyof FileChanges, string][] = [['added', '🟢'], ['modified
 type Kind = Pick<GitEvent, 'type' | 'action'>;
 export const colorFor = (e: Kind) => COLORS[`${e.type}:${e.action}`] ?? COLORS[e.type] ?? DEFAULT_COLOR;
 export const labelFor = (e: Kind) => LABELS[`${e.type}:${e.action}`] ?? LABELS[e.type] ?? e.type;
+
+/** A failed check was only started by someone; "by" would blame them for the failure. */
+const by = (e: Kind) => (e.type === 'workflow_run' ? ', started by' : ' by');
 
 const truncate = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 const firstLine = (text: string) => text.split('\n')[0];
@@ -96,7 +107,7 @@ export function summaryLine(event: GitEvent): string {
     latest ? plainText(latest.message)
     : event.type === 'create' || event.type === 'delete' ? `\`${(event.raw as { ref?: string } | null)?.ref ?? event.title}\``
     : plainText(event.title);
-  const parts = [`${labelFor(event)} by **${plainText(event.author)}**${latest ? ` to \`${event.branch}\`` : ''}: [${headline}](${event.url})`];
+  const parts = [`${labelFor(event)}${by(event)} **${plainText(event.author)}**${latest ? ` to \`${event.branch}\`` : ''}: [${headline}](${event.url})`];
   if (event.commits.length > 1) parts[0] += ` (+${plural(event.commits.length - 1, 'more commit')})`;
 
   const pr = event.pullRequest;
@@ -154,7 +165,7 @@ export function eventEmbed(event: GitEvent): EmbedBuilder {
     .setTitle(truncate(event.title, 256))
     .setURL(event.url || null)
     .setAuthor({
-      name: `${labelFor(event)} by ${event.author}`,
+      name: `${labelFor(event)}${by(event)} ${event.author}`,
       iconURL: isLogin(event.author) ? `https://github.com/${event.author}.png?size=64` : undefined,
       url: isLogin(event.author) ? `https://github.com/${event.author}` : undefined,
     })

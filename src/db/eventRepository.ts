@@ -170,7 +170,7 @@ export class EventRepository {
     const pr = this.db.prepare(`SELECT ${PR_COLUMNS} FROM pull_requests WHERE number = ?`).get(number);
     if (!pr) return null;
     const timeline = this.db
-      .prepare(`SELECT ${EVENT_COLUMNS} FROM events WHERE type = 'pull_request' AND number = ? ORDER BY created_at, id`)
+      .prepare(`SELECT ${EVENT_COLUMNS} FROM events WHERE type IN ('pull_request', 'pull_request_review') AND number = ? ORDER BY created_at, id`)
       .all(number) as unknown as StoredEvent[];
     return { pr: pr as unknown as PullRequestRecord, timeline };
   }

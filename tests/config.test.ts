@@ -12,7 +12,7 @@ test('config: defaults, validation and routes', () => {
   assert.equal(config.digestChannelId, 'f', 'digest falls back to the feed channel');
   assert.equal(config.adminChannelId, 'f', 'access requests fall back to the feed channel');
   assert.equal(config.digestSchedule, 'weekly');
-  assert.equal(config.feedEvents.length, 6);
+  assert.equal(config.feedEvents.length, 8, 'every kind of event by default');
 
   assert.throws(() => loadConfig({}), /Missing required settings: DISCORD_TOKEN/);
   assert.throws(() => loadConfig({ ...minimal, DIGEST_TIME: '9am' }), /DIGEST_TIME/);
