@@ -20,11 +20,10 @@ Every change is one line in Discord, with buttons to see more:
 
 ## How it works
 
-```mermaid
-flowchart LR
-  GitHub -- webhook --> Check[Check the signature] --> DB[(SQLite history)] --> Feed[Discord feed]
-  DB --> Digest[Weekly digest]
-  DB <--> Commands[Slash commands]
+```
+GitHub ──webhook──▶ check signature ──▶ SQLite history ──▶ Discord feed
+                                              │
+                       slash commands ◀───────┼───────▶ weekly digest
 ```
 
 ## What it does
