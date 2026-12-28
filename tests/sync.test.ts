@@ -83,7 +83,10 @@ test('a commit dated in the future does not hide the ones made after it', async 
   assert.ok(Date.parse(sinceAsked!) < Date.now());
 });
 
-test('a quiet webhook: missed changes are posted, admins are told once a day, late deliveries are not reported', async () => {
+test('a quiet webhook: missed changes are posted, admins are told once a day, late deliveries are not reported', async (t) => {
+  // The check's wait never keeps a stopping bot alive, so something else has to keep this test running
+  const running = setInterval(() => {}, 1000);
+  t.after(() => clearInterval(running));
   const repo = new EventRepository(openDatabase(':memory:'));
   const state = { commits: [commit('a1', '2026-10-01T10:00:00Z')], prs: [pr(1, 'open')] };
   const github = fakeGitHub(state);
