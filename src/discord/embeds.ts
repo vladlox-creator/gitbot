@@ -130,14 +130,14 @@ export function feedMessage(event: GitEvent) {
 
 const MAX_CATCH_UP_LINES = 15;
 
-/** Posted after the bot was offline: one line per change it missed, oldest first. */
-export function catchUpMessage(events: StoredEvent[]) {
+/** One line per change the live feed missed, oldest first. */
+export function catchUpMessage(events: StoredEvent[], reason = 'While gitbot was offline') {
   const lines = events.slice(-MAX_CATCH_UP_LINES).map(eventLine);
   const hidden = events.length - lines.length;
   return {
     content: truncate(
       [
-        `📬 **While gitbot was offline: ${plural(events.length, 'change')}**`,
+        `📬 **${reason}: ${plural(events.length, 'change')}**`,
         ...(hidden > 0 ? [`…${hidden} earlier, see \`/changes\``] : []),
         ...lines,
       ].join('\n'),

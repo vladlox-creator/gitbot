@@ -26,7 +26,7 @@ syncHistory(repo, github, log)
     // The first import is old history; only report what was missed during downtime.
     if (!firstRun && added.length) await postMessage(discord, config.feedChannelId, catchUpMessage(added));
   })
-  .catch((err) => log.warn(`History sync failed (${err.message}). Fix GITHUB_TOKEN and restart to retry.`));
+  .catch((err) => log.warn(`History sync failed (${err.message}). Trying again within the hour. If it keeps failing, check GITHUB_TOKEN.`));
 
 const server = createWebhookServer({
   secret: config.webhookSecret,
@@ -55,6 +55,8 @@ const jobs = [
   ...startDigest(config, repo, (embed) => postMessage(discord, config.digestChannelId, { embeds: [embed] }), log),
   ...startMaintenance({
     db,
+    repo,
+    postMissed: (events) => postMessage(discord, config.feedChannelId, catchUpMessage(events, 'Missed by the live feed')),
     backupDir: join(dirname(config.databasePath), 'backups'),
     github,
     timezone: config.timezone,

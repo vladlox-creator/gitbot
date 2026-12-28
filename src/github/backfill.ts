@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { EventRepository } from '../db/eventRepository.ts';
 import type { Logger } from '../logger.ts';
 import { projectsOf } from '../projects.ts';
@@ -18,7 +19,7 @@ async function mapLimited<T, R>(items: T[], fn: (item: T) => Promise<R>): Promis
 }
 
 /**
- * Brings the stored history up to date with GitHub. Runs at every start:
+ * Brings the stored history up to date with GitHub. Runs at every start, and when the webhook misses something:
  * - first run (nothing imported yet): imports all past commits on the default branch and all PRs;
  * - later runs: adds only commits and PR changes that happened while the bot was offline.
  * Each commit becomes a one-commit push event (with its files, to know which projects it touched);
@@ -30,10 +31,34 @@ export async function syncHistory(
   log: Logger,
 ): Promise<{ firstRun: boolean; added: GitEvent[] }> {
   const firstRun = !repo.hasBackfilled();
+  log.info(firstRun ? `Importing history for ${github.fullName}…` : `Checking ${github.fullName} for missed changes…`);
+  const events = await findMissing(repo, github);
+  const added = events.filter((e) => repo.save(e)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  log.info(`History sync done: ${added.length} new events`);
+  return { firstRun, added };
+}
+
+/**
+ * Finds changes GitHub has but its webhook never delivered, and stores them. A change that is missing at first gets
+ * graceMs to arrive, because a delivery can simply be late.
+ */
+export async function recoverMissed(repo: EventRepository, github: GitHubClient, log: Logger, graceMs = 5 * 60_000): Promise<GitEvent[]> {
+  // The import at start failed, for example because GitHub was down: try it again. Old history is not news.
+  if (!repo.hasBackfilled()) {
+    await syncHistory(repo, github, log);
+    return [];
+  }
+  if (!(await findMissing(repo, github)).length) return [];
+  await sleep(graceMs, undefined, { ref: false });
+  return (await syncHistory(repo, github, log)).added;
+}
+
+/** Commits and PR changes on GitHub that are not in the history yet. Saves nothing. */
+async function findMissing(repo: EventRepository, github: GitHubClient): Promise<GitEvent[]> {
+  const firstRun = !repo.hasBackfilled();
   const latest = repo.latestCommitAt();
   // A commit made on a computer whose clock runs ahead has a date in the future; counting from it would skip real ones
   const since = !firstRun && latest ? new Date(Math.min(Date.parse(latest), Date.now()) - CATCH_UP_OVERLAP_MS).toISOString() : undefined;
-  log.info(firstRun ? `Importing history for ${github.fullName}…` : `Checking ${github.fullName} for missed changes…`);
 
   const [branch, commits, prs] = await Promise.all([github.defaultBranch(), github.listCommits(since), github.listPullRequests()]);
   const newCommits = commits.filter((c) => !repo.hasCommit(c.sha));
@@ -85,7 +110,5 @@ export async function syncHistory(
     }
   }
 
-  const added = events.filter((e) => repo.save(e)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  log.info(`History sync done: ${added.length} new events`);
-  return { firstRun, added };
+  return events;
 }

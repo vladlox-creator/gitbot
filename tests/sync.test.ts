@@ -4,7 +4,10 @@ import { openDatabase } from '../src/db/database.ts';
 import { EventRepository } from '../src/db/eventRepository.ts';
 import { syncHistory } from '../src/github/backfill.ts';
 import type { GitHubClient } from '../src/github/client.ts';
+import { parseEvent } from '../src/github/eventParser.ts';
 import { log } from '../src/logger.ts';
+import { createWebhookCheck } from '../src/maintenance.ts';
+import * as fx from './fixtures.ts';
 
 const quietLog = { ...log, info: () => {} };
 const commit = (sha: string, date: string) => ({
@@ -78,4 +81,57 @@ test('a commit dated in the future does not hide the ones made after it', async 
   await syncHistory(repo, github, quietLog);
   await syncHistory(repo, github, quietLog);
   assert.ok(Date.parse(sinceAsked!) < Date.now());
+});
+
+test('a quiet webhook: missed changes are posted, admins are told once a day, late deliveries are not reported', async () => {
+  const repo = new EventRepository(openDatabase(':memory:'));
+  const state = { commits: [commit('a1', '2026-10-01T10:00:00Z')], prs: [pr(1, 'open')] };
+  const github = fakeGitHub(state);
+  const posted: string[][] = [];
+  const warnings: string[] = [];
+  let time = 0;
+  const check = createWebhookCheck({
+    repo, github, log: quietLog, graceMs: 20, now: () => time,
+    postMissed: async (events) => void posted.push(events.map((e) => e.title)),
+    warnAdmins: async (text) => void warnings.push(text),
+  });
+
+  await check();
+  assert.deepEqual([posted, warnings], [[], []], 'the first import is old history, not something missed');
+  await check();
+  assert.deepEqual([posted, warnings], [[], []], 'nothing changed, nothing said');
+
+  state.commits.unshift(commit('b2', '2026-10-02T10:00:00Z'));
+  await check();
+  assert.deepEqual(posted, [['Commit b2']]);
+  assert.match(warnings[0], /missed 1 change\.\*\* I got it/);
+
+  time += 3_600_000;
+  state.commits.unshift(commit('c3', '2026-10-03T10:00:00Z'));
+  await check();
+  assert.deepEqual([posted.length, warnings.length], [2, 1], 'an hour later the change is posted without a second warning');
+
+  time += 86_400_000;
+  state.commits.unshift(commit('d4', '2026-10-04T10:00:00Z'));
+  await check();
+  assert.equal(warnings.length, 2, 'still broken the next day, so it warns again');
+
+  // This delivery is only slow: it arrives while the check is waiting
+  state.commits.unshift(commit('e5', '2026-10-05T10:00:00Z'));
+  const checking = check();
+  const late = parseEvent('push', 'late', fx.push)!;
+  late.commits = [{ ...late.commits[0], sha: 'e5' }];
+  setTimeout(() => repo.save(late), 5);
+  await checking;
+  assert.deepEqual([posted.length, warnings.length], [3, 2]);
+});
+
+test('a failing GitHub does not stop the checks', async () => {
+  const check = createWebhookCheck({
+    repo: new EventRepository(openDatabase(':memory:')), log: { ...quietLog, warn: () => {} },
+    github: { fullName: 'a/b', defaultBranch: async () => { throw new Error('GitHub is down'); },
+      listCommits: async () => [], listPullRequests: async () => [] } as unknown as GitHubClient,
+    postMissed: async () => assert.fail(), warnAdmins: async () => assert.fail(),
+  });
+  await check();
 });

@@ -34,6 +34,8 @@ GitHub ──webhook──▶ check signature ──▶ SQLite history ──▶
   Redelivered webhooks are stored only once.
 - **Catch-up:** at every start it fetches commits and PR changes made while it was offline and posts a short
   "while gitbot was offline" summary.
+- **Quiet webhook warning:** a webhook that stops working makes no noise. Once an hour the bot asks GitHub what changed.
+  Anything the webhook never delivered is posted, and the admins are told where to look.
 - **Slash commands:** 13 commands for projects, history, search, open PRs, stats and access. See [Commands](#commands).
 - **Digest:** weekly on Monday at 09:00 Europe/London by default, including the most changed projects.
   If nothing changed, nothing is posted. `/digest` previews it any time.
