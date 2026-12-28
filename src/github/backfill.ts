@@ -31,7 +31,8 @@ export async function syncHistory(
 ): Promise<{ firstRun: boolean; added: GitEvent[] }> {
   const firstRun = !repo.hasBackfilled();
   const latest = repo.latestCommitAt();
-  const since = !firstRun && latest ? new Date(Date.parse(latest) - CATCH_UP_OVERLAP_MS).toISOString() : undefined;
+  // A commit made on a computer whose clock runs ahead has a date in the future; counting from it would skip real ones
+  const since = !firstRun && latest ? new Date(Math.min(Date.parse(latest), Date.now()) - CATCH_UP_OVERLAP_MS).toISOString() : undefined;
   log.info(firstRun ? `Importing history for ${github.fullName}…` : `Checking ${github.fullName} for missed changes…`);
 
   const [branch, commits, prs] = await Promise.all([github.defaultBranch(), github.listCommits(since), github.listPullRequests()]);
@@ -40,6 +41,7 @@ export async function syncHistory(
 
   const events: GitEvent[] = [];
   newCommits.forEach((c, i) => {
+    if (repo.hasCommit(c.sha)) return; // its webhook arrived while the files were loading
     const files: FileChanges = commitFiles[i];
     const paths = [...files.added, ...files.modified, ...files.removed];
     const author = c.author?.login ?? c.commit.author?.name ?? 'unknown';
@@ -73,9 +75,13 @@ export async function syncHistory(
       url: pr.url, number: pr.number, commits: [], pullRequest: pr, files: null, body: null, raw: null };
     if (!stored) events.push({ ...base, key: `backfill:pr:${pr.number}:opened`, action: 'opened', createdAt: pr.createdAt });
     const finishedAt = pr.mergedAt ?? pr.closedAt;
-    if (finishedAt) {
+    // These keys hold the time, because a PR can be closed and reopened more than once
+    if (stored && !finishedAt) {
+      const reopenedAt = iso(raw.updated_at);
+      events.push({ ...base, key: `backfill:pr:${pr.number}:reopened:${reopenedAt}`, action: 'reopened', createdAt: reopenedAt });
+    } else if (finishedAt) {
       const action = pr.mergedAt ? 'merged' : 'closed';
-      events.push({ ...base, key: `backfill:pr:${pr.number}:${action}`, action, createdAt: finishedAt });
+      events.push({ ...base, key: `backfill:pr:${pr.number}:${action}:${finishedAt}`, action, createdAt: finishedAt });
     }
   }
 

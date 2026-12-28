@@ -11,17 +11,22 @@ const commit = (sha: string, date: string) => ({
   sha, html_url: `https://github.com/c/${sha}`, author: { login: 'alex' },
   commit: { message: `Commit ${sha}`, author: { name: 'Alex', date } },
 });
-const pr = (number: number, state: 'open' | 'closed', mergedAt: string | null = null) => ({
+const pr = (number: number, state: 'open' | 'closed', mergedAt: string | null = null, updatedAt = '2026-10-01T00:00:00Z') => ({
   number, title: `PR ${number}`, state, html_url: `https://github.com/p/${number}`, user: { login: 'sam' },
-  base: { ref: 'main' }, created_at: '2026-10-01T00:00:00Z', merged_at: mergedAt, closed_at: mergedAt,
+  base: { ref: 'main' }, created_at: '2026-10-01T00:00:00Z', updated_at: updatedAt, merged_at: mergedAt, closed_at: state === 'closed' ? mergedAt ?? updatedAt : null,
 });
+
+let sinceAsked: string | undefined;
 
 /** A fake GitHub whose commits and PRs the test changes between "restarts". */
 function fakeGitHub(state: { commits: ReturnType<typeof commit>[]; prs: ReturnType<typeof pr>[] }) {
   return {
     fullName: 'example-org/example-repo',
     defaultBranch: async () => 'main',
-    listCommits: async () => state.commits,
+    listCommits: async (since?: string) => {
+      sinceAsked = since;
+      return state.commits;
+    },
     listPullRequests: async () => state.prs,
     commitFiles: async () => ({ added: [], modified: ['apps/mobile/app.js'], removed: [] }),
     pullRequestFiles: async () => ({ added: [], modified: [], removed: [] }),
@@ -50,4 +55,27 @@ test('first start imports history; later starts add only what was missed', async
     ['pull_request', 'merged', '#1 PR 1'],
   ]);
   assert.equal(repo.pullRequestState(1), 'merged');
+});
+
+test('a PR closed, reopened and closed again while offline ends up right every time', async () => {
+  const repo = new EventRepository(openDatabase(':memory:'));
+  const state = { commits: [commit('a1', '2026-10-01T10:00:00Z')], prs: [pr(1, 'open')] };
+  const github = fakeGitHub(state);
+  await syncHistory(repo, github, quietLog);
+
+  const steps = [['closed', '02', 'closed'], ['open', '03', 'reopened'], ['closed', '04', 'closed']] as const;
+  for (const [now, day, action] of steps) {
+    state.prs = [pr(1, now, null, `2026-10-${day}T00:00:00Z`)];
+    const { added } = await syncHistory(repo, github, quietLog);
+    assert.deepEqual(added.map((e) => e.action), [action]);
+    assert.equal(repo.pullRequestState(1), now);
+  }
+});
+
+test('a commit dated in the future does not hide the ones made after it', async () => {
+  const repo = new EventRepository(openDatabase(':memory:'));
+  const github = fakeGitHub({ commits: [commit('a1', '2099-01-01T00:00:00Z')], prs: [] });
+  await syncHistory(repo, github, quietLog);
+  await syncHistory(repo, github, quietLog);
+  assert.ok(Date.parse(sinceAsked!) < Date.now());
 });
