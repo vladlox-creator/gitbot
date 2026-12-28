@@ -6,7 +6,7 @@ import { replyPaginated } from '../paginate.ts';
 export const data = new SlashCommandBuilder()
   .setName('search')
   .setDescription('Find commits and pull requests by text')
-  .addStringOption((o) => o.setName('text').setDescription('Words to look for, e.g. "booking" or "fix"').setRequired(true).setMinLength(2));
+  .addStringOption((o) => o.setName('text').setDescription('Words to look for, e.g. "booking" or "fix"').setRequired(true).setMinLength(2).setMaxLength(100));
 
 export async function execute(interaction: ChatInputCommandInteraction, repo: EventRepository) {
   const text = interaction.options.getString('text', true);

@@ -6,7 +6,7 @@ import { discordTime, projectList } from '../embeds.ts';
 export const data = new SlashCommandBuilder()
   .setName('contributor')
   .setDescription("One person's activity: commits, PRs and the projects they worked on")
-  .addStringOption((o) => o.setName('user').setDescription('GitHub username, e.g. octocat').setRequired(true))
+  .addStringOption((o) => o.setName('user').setDescription('GitHub username, e.g. octocat').setRequired(true).setMaxLength(39))
   .addStringOption((o) => o.setName('period').setDescription('Window like 7d, 30d or 4w (default 30d)'));
 
 export async function execute(interaction: ChatInputCommandInteraction, repo: EventRepository) {

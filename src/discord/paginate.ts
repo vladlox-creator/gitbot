@@ -32,7 +32,7 @@ export async function replyPaginated(
   const view = () => ({
     embeds: [
       new EmbedBuilder()
-        .setTitle(title)
+        .setTitle(title.slice(0, 256)) // Discord refuses longer ones
         .setDescription(pages[page].join('\n').slice(0, 4096))
         .setFooter({ text: `Page ${page + 1} of ${pages.length} · ${lines.length} results` }),
     ],

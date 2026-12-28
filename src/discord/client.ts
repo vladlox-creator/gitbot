@@ -62,7 +62,7 @@ export async function startDiscord({ token, guildId, adminChannelId }: DiscordOp
       }
     } catch (err) {
       log.error(`${name} failed`, err);
-      const reply = { content: 'Something went wrong running that command.', flags: MessageFlags.Ephemeral } as const;
+      const reply = { content: "Sorry, that didn't work. The reason is in the bot's log, so an admin can look it up.", flags: MessageFlags.Ephemeral } as const;
       await (interaction.replied || interaction.deferred ? interaction.followUp(reply) : interaction.reply(reply)).catch(() => {});
     }
   });
