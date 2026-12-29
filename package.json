@@ -12,11 +12,11 @@
   },
   "dependencies": {
     "@octokit/rest": "^22.0.1",
-    "croner": "^11.0.1",
-    "discord.js": "^14.28.1"
+    "croner": "^11.2.1",
+    "discord.js": "^14.29.0"
   },
   "devDependencies": {
-    "@types/node": "^22.20.7",
-    "typescript": "^7.0.2"
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2"
   }
 }
