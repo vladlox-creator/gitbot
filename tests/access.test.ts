@@ -6,6 +6,7 @@ import {
 import { AccessRepository, REQUEST_EXPIRY_MS } from '../src/db/accessRepository.ts';
 import { openDatabase } from '../src/db/database.ts';
 import { canUseBot, handleAccessButton, requestAccess } from '../src/discord/access.ts';
+import { execute } from '../src/discord/commands/access.ts';
 import { log } from '../src/logger.ts';
 
 /** A fake click on an access button, recording what the bot did. */
@@ -123,4 +124,23 @@ test('admins always pass, others only when approved', () => {
   assert.equal(canUseBot(fakeInteraction('5', false), access), false);
   access.allow('5', 'cy', 'alex');
   assert.equal(canUseBot(fakeInteraction('5', false), access), true);
+});
+
+test('/access changes nothing for a member who is not an admin', async () => {
+  const db = openDatabase(':memory:');
+  const access = new AccessRepository(db);
+  const run = async (admin: boolean) => {
+    const replies: string[] = [];
+    await execute({
+      ...fakeInteraction('5', admin),
+      user: { id: '1', username: 'alex' },
+      options: { getSubcommand: () => 'add', getUser: () => ({ id: '5', username: 'cy' }) },
+      reply: async (message: { content: string }) => replies.push(message.content),
+    } as never, { db } as never);
+    return replies[0];
+  };
+  assert.match(await run(false), /Only server admins/);
+  assert.equal(access.isAllowed('5'), false);
+  assert.match(await run(true), /can now use gitbot/);
+  assert.equal(access.isAllowed('5'), true);
 });

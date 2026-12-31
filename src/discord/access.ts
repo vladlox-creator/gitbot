@@ -21,7 +21,7 @@ export function canUseBot(interaction: Interaction, access: AccessRepository): b
   return !!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator) || access.isAllowed(interaction.user.id);
 }
 
-const isAdmin = (interaction: Interaction) => !!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator);
+export const isAdmin = (interaction: Interaction) => !!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator);
 
 /**
  * What a member without access gets instead of the command result: their first try sends a request to the admins;

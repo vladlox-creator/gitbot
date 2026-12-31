@@ -1,6 +1,7 @@
 import { EmbedBuilder, MessageFlags, PermissionFlagsBits, SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js';
 import { AccessRepository } from '../../db/accessRepository.ts';
 import type { EventRepository } from '../../db/eventRepository.ts';
+import { isAdmin } from '../access.ts';
 import { discordTime } from '../embeds.ts';
 
 export const data = new SlashCommandBuilder()
@@ -25,6 +26,8 @@ export const data = new SlashCommandBuilder()
 export async function execute(interaction: ChatInputCommandInteraction, repo: EventRepository) {
   const access = new AccessRepository(repo.db);
   const reply = (content: string) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
+  // A server can give a command to other roles in its settings, so Discord hiding it is not enough
+  if (!isAdmin(interaction)) return reply('Only server admins can manage access.');
   const sub = interaction.options.getSubcommand();
 
   if (sub === 'add') {
